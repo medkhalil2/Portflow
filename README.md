@@ -34,51 +34,60 @@ A full-stack maritime port management system built with **Angular 18**, **Node.j
 - **Professional UI** with Tailwind CSS, dark mode, responsive design
 - **TypeScript** shared types between frontend and backend
 
-## Quick Start
+## Setup
 
 ### Prerequisites
-- Node.js 20+
-- MongoDB (local or Atlas)
-- npm 9+
+- Node.js 20+ and npm 9+
+- MongoDB 6+ running locally (`mongodb://localhost:27017`) or a MongoDB Atlas connection string
+- Git
 
-### Installation
+### 1. Clone and install
 
 ```bash
-# Install all dependencies
+git clone https://github.com/medkhalil2/Portflow.git
+cd Portflow
 npm install
+```
 
-# Build shared types
+`npm install` at the root installs all three workspaces (`backend`, `frontend`, `shared`).
+
+### 2. Configure the backend
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Edit `backend/.env`:
+
+| Variable | Required | Default | Notes |
+|----------|----------|---------|-------|
+| `MONGODB_URI` | no | `mongodb://localhost:27017/port-management` | Set to your Atlas URI if not running Mongo locally |
+| `JWT_ACCESS_SECRET` | **yes** | — | At least 32 characters |
+| `JWT_REFRESH_SECRET` | **yes** | — | At least 32 characters, different from the access secret |
+| `PORT` | no | `3000` | API and WebSocket port |
+| `FRONTEND_URL` | no | `http://localhost:4200` | Used for CORS |
+| `JWT_ACCESS_EXPIRY` / `JWT_REFRESH_EXPIRY` | no | `15m` / `7d` | |
+| `BCRYPT_ROUNDS` | no | `12` | |
+
+Generate secrets with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+The backend refuses to start if either JWT secret is missing or shorter than 32 characters.
+
+The frontend points at `http://localhost:3000` by default (`frontend/src/environments/environment.ts`). Change `apiUrl` and `wsUrl` there if you change `PORT`.
+
+### 3. Build shared types
+
+```bash
 npm run build --workspace=shared
-
-# Start development servers (both backend and frontend)
-npm run dev
 ```
 
-### Environment Configuration
+Re-run this whenever you change files in `shared/src`.
 
-**Backend** (`backend/.env`):
-```env
-NODE_ENV=development
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/port-management
-JWT_ACCESS_SECRET=your-32-char-minimum-secret
-JWT_REFRESH_SECRET=your-32-char-minimum-secret
-JWT_ACCESS_EXPIRY=15m
-JWT_REFRESH_EXPIRY=7d
-FRONTEND_URL=http://localhost:4200
-BCRYPT_ROUNDS=12
-```
-
-**Frontend** (`frontend/src/environments/environment.ts`):
-```typescript
-export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:3000/api',
-  wsUrl: 'http://localhost:3000',
-};
-```
-
-### Seed Demo Data
+### 4. Seed demo data (optional)
 
 ```bash
 npm run seed
@@ -89,6 +98,24 @@ This creates:
 - 10 Vessels (various types)
 - 6 Berths (different capabilities)
 - 11 Vessel Calls across 2 weeks with conflicts for demo
+
+### 5. Run
+
+```bash
+npm run dev
+```
+
+This starts both servers:
+- Frontend: http://localhost:4200
+- API: http://localhost:3000/api
+
+To run them separately: `npm run dev:backend` and `npm run dev:frontend`.
+
+### Troubleshooting
+- **`JWT_ACCESS_SECRET` validation error on startup**: `backend/.env` is missing or a secret is under 32 characters.
+- **`MongooseServerSelectionError`**: MongoDB isn't running or `MONGODB_URI` is wrong.
+- **`Cannot find module '@port-management/shared'`**: run step 3.
+- **CORS errors in the browser**: `FRONTEND_URL` must match the URL the frontend is served from.
 
 ### Demo Credentials
 
