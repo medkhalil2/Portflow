@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assign berth — free windows</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Fira+Sans:wght@300;400;500;600&display=swap">
+<style>
+  :root{--bg:#fff;--soft:#F8F9FA;--line:#DEE2E6;--tx:#212529;--mute:#586069;--amber:#F59E0B;--amber-l:#FFFBEB;--bk:#CED4DA;--red:#DC2626}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 'Fira Sans',system-ui,sans-serif}
+  .mono{font-family:'Fira Code',ui-monospace,monospace}
+  .page{max-width:880px;margin:0 auto;padding:44px 32px 120px}
+  h1{margin:0;font-size:34px;font-weight:300;letter-spacing:-.02em}
+  h1 b{font-weight:600}
+  .lead{margin:8px 0 0;color:var(--mute);font-size:17px}
+  .lead b{color:var(--tx);font-weight:500}
+  .stay{display:flex;align-items:center;gap:14px;margin:26px 0 8px;font-size:15px;color:var(--mute)}
+  .stay .v{font-size:22px;color:var(--tx);font-weight:500;min-width:70px;text-align:center}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--tx);padding:7px 12px}
+  button:hover{border-color:#adb5bd}
+  button.sq{width:34px;padding:5px 0}
+  button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .berth{margin-top:34px}
+  .bh{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+  .bh .code{font-size:22px;font-weight:500}
+  .bh .spec{color:var(--mute);font-size:14px}
+  .ribbon{position:relative;height:30px;border-radius:6px;background:repeating-linear-gradient(135deg,#f1f3f5 0 6px,#e9ecef 6px 7px);overflow:hidden}
+  .ribbon .tide{position:absolute;top:0;bottom:0;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+  .ribbon .bk{position:absolute;top:5px;bottom:5px;border-radius:3px;background:var(--bk)}
+  .ribbon .sel{position:absolute;top:2px;bottom:2px;border-radius:4px;background:var(--amber)}
+  .ribbon .sel.bad{background:var(--red)}
+  .ruler{position:relative;height:18px;font-size:12px;color:var(--mute)}
+  .ruler span{position:absolute;top:3px;transform:translateX(-2px)}
+  .gaps{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .gap{display:grid;grid-template-columns:22px 1fr auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:#fff;text-align:left}
+  .gap:hover{border-color:#adb5bd}
+  .gap[aria-checked=true]{border-color:var(--tx);background:var(--amber-l);box-shadow:inset 3px 0 0 var(--amber)}
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid #adb5bd}
+  .gap[aria-checked=true] .dot{border-color:var(--tx);background:radial-gradient(var(--tx) 0 40%,transparent 45%)}
+  .gap .t{font-size:17px;font-weight:500}
+  .gap .m{color:var(--mute);font-size:14px}
+  .slack{font-size:14px;color:var(--mute);text-align:right}
+  .slack b{display:block;font-size:17px;color:var(--tx);font-weight:500}
+  .none{padding:14px 16px;border:1px dashed var(--line);border-radius:10px;color:var(--mute)}
+  .slide{margin:16px 2px 4px;padding:16px;background:var(--soft);border-radius:10px}
+  .slide label{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+  .slide label b{color:var(--tx);font-weight:500}
+  input[type=range]{width:100%;accent-color:var(--amber);margin:12px 0 4px}
+  .rng{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+  .skip{margin-top:34px;padding:14px 16px;background:var(--soft);border-radius:10px;color:var(--mute);font-size:14px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fffffff2;border-top:1px solid var(--line);backdrop-filter:blur(6px);padding:14px 32px}
+  .bar .in{max-width:880px;margin:0 auto;display:flex;align-items:center;gap:20px}
+  .bar .s{flex:1;font-size:17px}
+  .bar .s small{display:block;color:var(--mute);font-size:14px}
+  .primary{background:var(--amber);border-color:var(--amber);color:#2b1a02;font-weight:600;padding:12px 26px}
+  .primary:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Where should <b>MSC MINA</b> go?</h1>
+  <p class="lead">It needs a gantry crane and <b>15.5 m</b> of draft. Requested <b>Wed 10 Dec 06:00 → Thu 11 Dec 02:00</b>, inside the tide window <span class="mono" style="font-size:14px">Tue 04:00 → Fri 20:00</span>.</p>
+
+  <div class="stay">Length of stay
+    <button class="sq" id="dm" aria-label="Shorter by 1 hour">−</button>
+    <span class="v mono" id="dur"></span>
+    <button class="sq" id="dp" aria-label="Longer by 1 hour">+</button>
+    <button id="req" style="margin-left:6px">Use requested</button>
+  </div>
+
+  <div id="berths"></div>
+
+  <div class="skip"><b style="color:var(--tx);font-weight:500">Not shown:</b> B03 and B04 have no gantry crane, B05 is shorter than the vessel, B06 is under maintenance.</div>
+</div>
+
+<div class="bar"><div class="in">
+  <div class="s"><span id="when"></span><small id="state"></small></div>
+  <button class="primary" id="go">Assign</button>
+</div></div>
+
+<script>
+const TIDE=[4,68], SPAN=96;
+const DAYS=['Tue','Wed','Thu','Fri'];
+const BERTHS=[
+  {c:'B01',n:'Main Container Terminal',s:'450 m · 16.5 m draft',bk:[[6,22,'MAERSK ESSEX'],[56,78,'MSC ISHY']]},
+  {c:'B02',n:'Secondary Container Terminal',s:'400 m · 15.5 m draft',bk:[[2,18,'MAERSK EDINBURGH'],[38,58,'CMA CGM RIVOLI']]},
+];
+const REQ={start:30,dur:20};
+let S={berth:'B01',start:30,dur:20};   // start is the chosen position inside the picked gap
+const pct=h=>h/SPAN*100, pad=n=>String(n).padStart(2,'0');
+const fmt=h=>{const d=Math.floor(h/24);return `${DAYS[d]||'Sat'} ${9+d} Dec ${pad(Math.floor(h%24))}:${pad(Math.round((h%1)*60))}`};
+const txt=d=>{const dd=Math.floor(d/24),hh=d%24;return (dd?dd+'d ':'')+(hh%1?hh.toFixed(1):hh)+'h'};
+
+function gapsOf(b){
+  const out=[]; let cur=TIDE[0];
+  [...b.bk].sort((a,c)=>a[0]-c[0]).forEach(x=>{ if(x[0]>cur) out.push([cur,Math.min(x[0],TIDE[1])]); cur=Math.max(cur,x[1]); });
+  if(cur<TIDE[1]) out.push([cur,TIDE[1]]);
+  return out.filter(g=>g[1]>g[0]);
+}
+const gapOfSel=()=>{const b=BERTHS.find(x=>x.c===S.berth);return gapsOf(b).find(g=>S.start>=g[0]&&S.start+S.dur<=g[1])};
+
+function render(){
+  const host=document.getElementById('berths'); host.innerHTML='';
+  const e=S.start+S.dur;
+  BERTHS.forEach(b=>{
+    const gaps=gapsOf(b).filter(g=>g[1]-g[0]>=S.dur);
+    const mine=b.c===S.berth, cf=b.bk.some(x=>S.start<x[1]&&e>x[0]), bad=mine&&(cf||S.start<TIDE[0]||e>TIDE[1]);
+    const el=document.createElement('section'); el.className='berth';
+    el.innerHTML=`<div class="bh"><span class="code mono">${b.c}</span><span class="spec">${b.n} · ${b.s}</span></div>
+      <div class="ribbon">
+        <div class="tide" style="left:${pct(TIDE[0])}%;width:${pct(TIDE[1])-pct(TIDE[0])}%"></div>
+        ${b.bk.map(x=>`<div class="bk" title="${x[2]}" style="left:${pct(x[0])}%;width:${pct(x[1])-pct(x[0])}%"></div>`).join('')}
+        ${mine?`<div class="sel ${bad?'bad':''}" style="left:${pct(S.start)}%;width:${pct(S.dur)}%"></div>`:''}
+      </div>
+      <div class="ruler">${[0,1,2,3].map(i=>`<span class="mono" style="left:${pct(i*24)}%">${DAYS[i]} ${9+i}</span>`).join('')}</div>
+      <div class="gaps">${gaps.length?gaps.map((g,i)=>{
+        const sl=(g[1]-g[0])-S.dur, on=mine&&S.start>=g[0]&&S.start+S.dur<=g[1];
+        return `<button class="gap" role="radio" aria-checked="${on}" data-b="${b.c}" data-g="${g[0]}" data-e="${g[1]}">
+          <span class="dot"></span>
+          <span><span class="t">${fmt(g[0])} → ${fmt(g[1])}</span><br><span class="m">${txt(g[1]-g[0])} free</span></span>
+          <span class="slack"><b class="mono">${sl===0?'exact fit':txt(sl)}</b>${sl===0?'':'to spare'}</span></button>`}).join('')
+        :`<div class="none">No free stretch of ${txt(S.dur)} inside the tide window on ${b.c}.</div>`}
+      </div>`;
+    host.appendChild(el);
+    if(mine){
+      const g=gapOfSel();
+      if(g && g[1]-g[0]>S.dur){
+        const sl=document.createElement('div'); sl.className='slide';
+        sl.innerHTML=`<label>Slide inside this window <b class="mono">${fmt(S.start)} → ${fmt(e)}</b></label>
+          <input type="range" id="rng" min="${g[0]}" max="${g[1]-S.dur}" step="0.5" value="${S.start}" aria-label="Start time">
+          <div class="rng mono"><span>${fmt(g[0])}</span><span>${fmt(g[1]-S.dur)}</span></div>`;
+        el.querySelector('.gaps').after(sl);
+      }
+    }
+  });
+  document.getElementById('dur').textContent=txt(S.dur);
+  const b=BERTHS.find(x=>x.c===S.berth), cf=b.bk.find(x=>S.start<x[1]&&e>x[0]), out=S.start<TIDE[0]||e>TIDE[1];
+  document.getElementById('when').innerHTML=`<b class="mono">${S.berth}</b> · ${fmt(S.start)} → ${fmt(e)}`;
+  document.getElementById('state').textContent=cf?`Overlaps ${cf[2]}`:out?'Runs outside the tide window':'Free, and inside the tide window';
+  const go=document.getElementById('go'); go.disabled=!!(cf||out); go.textContent=`Assign ${S.berth}`;
+  const r=document.getElementById('rng'); if(r) r.oninput=()=>{S.start=+r.value;render();document.getElementById('rng')?.focus()};
+  document.querySelectorAll('.gap').forEach(g=>g.onclick=()=>{
+    const a=+g.dataset.g, z=+g.dataset.e; S.berth=g.dataset.b;
+    // keep the requested start when it fits in this gap, otherwise the gap's start
+    S.start=(REQ.start>=a&&REQ.start+S.dur<=z)?REQ.start:a; render();
+  });
+}
+dm.onclick=()=>{S.dur=Math.max(1,S.dur-1);render()}; dp.onclick=()=>{S.dur+=1;render()};
+req.onclick=()=>{S={berth:S.berth,start:REQ.start,dur:REQ.dur};render()};
+render();
+</script>
+</body>
+</html>

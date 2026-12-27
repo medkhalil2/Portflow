@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PortOps — Tide table</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap">
+<style>
+  :root{--ink:#12263A;--teal:#0B5E5E;--teal2:#0F7C7A;--tealL:#E3F1EF;--sand:#F3EAD8;--coral:#BF3A17;--coralL:#FDE9E2;--mute:#52667A;--line:#DDE5EA;--green:#1A8059}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 'Schibsted Grotesk',system-ui,sans-serif}
+  .mono{font-family:'Fira Code',monospace}
+  .bar{display:flex;align-items:center;gap:34px;padding:0 40px;height:60px;background:var(--teal);color:#fff}
+  .brand{font-weight:800;font-size:21px;letter-spacing:-.01em;display:flex;gap:9px;align-items:center}
+  .brand i{width:22px;height:22px;border-radius:50% 50% 50% 4px;background:var(--sand);display:block}
+  .bar nav{display:flex;gap:26px}
+  .bar nav a{color:#B9DAD7;text-decoration:none;font-weight:500;padding:19px 0 16px;border-bottom:3px solid transparent}
+  .bar nav a.on{color:#fff;border-bottom-color:var(--sand)}
+  .bar .r{margin-left:auto;display:flex;gap:18px;align-items:center;color:#B9DAD7}
+  .bar .r b{width:34px;height:34px;border-radius:50%;background:var(--sand);color:var(--teal);display:grid;place-items:center;font-size:14px}
+  .hero{background:var(--teal);color:#fff;padding:18px 40px 34px}
+  .hero .in{max-width:1180px;margin:0 auto}
+  .hl{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:20px}
+  .date{color:#B9DAD7;font-weight:500}
+  .clock{font-size:92px;line-height:.95;font-weight:800;letter-spacing:-.04em}
+  .clock small{font-size:22px;font-weight:500;letter-spacing:0;color:#B9DAD7;margin-left:14px}
+  .stats{display:flex;gap:40px}
+  .stats div b{display:block;font-size:44px;line-height:1;font-weight:700;letter-spacing:-.02em}
+  .stats div span{color:#B9DAD7;font-size:15px}
+  .stats .hot b{color:#FFC4B1}
+  /* ribbon */
+  .rib{position:relative;height:178px;margin-top:22px}
+  .rib .line{position:absolute;left:0;right:0;top:75px;height:6px;border-radius:3px;background:#0F7C7A}
+  .rib .past{position:absolute;left:0;top:75px;height:6px;border-radius:3px;background:var(--sand);width:54.9%}
+  .tk{position:absolute;top:96px;font:400 12px 'Fira Code';color:#C4E3E0;transform:translateX(-50%)}
+  .mk{position:absolute;width:0;top:0;height:178px}
+  .mk .d{position:absolute;top:66px;left:-12px;width:24px;height:24px;border-radius:50%;background:var(--teal);border:3px solid var(--sand);display:grid;place-items:center;font-size:11px;color:var(--sand)}
+  .mk.todo .d{background:#fff;border-color:#fff;color:var(--teal)}
+  .mk.bad .d{background:var(--coral);border-color:#fff;color:#fff}
+  .mk .l{position:absolute;white-space:nowrap;font-size:14px;left:0;transform:translateX(-50%);text-align:center;line-height:1.25}
+  .mk .l b{display:block;font-weight:700}
+  .mk .l span{color:#B9DAD7;font-family:'Fira Code';font-size:12px}
+  .mk.up .l{bottom:118px} .mk.dn .l{top:122px}
+  .mk .st{position:absolute;left:0;width:1px;background:#5A9E9B}
+  
+  .nowl{position:absolute;top:34px;bottom:4px;left:54.86%;border-left:2px dashed var(--sand)}
+  .nowl span{position:absolute;top:-24px;left:-26px;background:var(--sand);color:var(--teal);font-weight:700;font-size:13px;padding:1px 9px;border-radius:99px}
+  /* body */
+  .wrap{max-width:1180px;margin:0 auto;padding:34px 40px 50px;display:grid;grid-template-columns:1fr 340px;gap:48px}
+  h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.015em}
+  .sub{color:var(--mute);margin:2px 0 18px}
+  .grp{margin:26px 0 6px;font-weight:700;color:var(--teal2);font-size:15px}
+  .tl{position:relative;padding-left:0}
+  .ev{display:grid;grid-template-columns:96px 22px 1fr auto;gap:0 14px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+  .ev .t{font:500 26px 'Fira Code';letter-spacing:-.04em}
+  .ev .dot{width:14px;height:14px;border-radius:50%;margin-top:11px;background:var(--teal2)}
+  .ev.done .t,.ev.done .n{color:#5E7184}.ev.done .dot{background:#C4D0D8}
+  .ev.bad .dot{background:var(--coral)}
+  .ev .n{font-size:20px;font-weight:700}
+  .ev .m{color:var(--mute);font-size:15px}
+  .ev.bad .m{color:#B1361A;font-weight:500}
+  .pill{font:500 14px 'Fira Code';padding:3px 11px;border-radius:99px;background:var(--tealL);color:var(--teal);align-self:center}
+  .pill.c{background:var(--coralL);color:#B1361A}
+  .side h2{font-size:21px}
+  .berths{margin:12px 0 28px}
+  .b{display:grid;grid-template-columns:50px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+  .b .c{font:500 18px 'Fira Code'}
+  .b .v{font-weight:600}.b .u{color:var(--mute);font-size:14px}
+  .tag{font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px}
+  .tag.o{background:var(--ink);color:#fff}.tag.f{background:#DDF1E8;color:#0E5C3F}.tag.m{background:var(--sand);color:#6B4B00}
+  .need{background:var(--coralL);border-radius:14px;padding:20px}
+  .need h2{color:#8C2A12}
+  .need .q{padding:12px 0;border-top:1px solid #F3C9BA;display:flex;gap:12px;align-items:center}
+  .need .q:first-of-type{border-top:0}
+  .need .q b{display:block}.need .q span{font-size:14px;color:#7A3A28}
+  .btn{font:700 15px 'Schibsted Grotesk';border:0;border-radius:99px;padding:9px 18px;background:var(--teal);color:#fff;cursor:pointer;margin-left:auto}
+  .btn.big{padding:12px 24px;background:var(--sand);color:var(--teal);margin:0}
+  .foot{max-width:1180px;margin:0 auto;padding:0 40px 30px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand"><i></i>PortOps</div>
+  <nav><a class="on">Today</a><a>Vessel calls</a><a>Berths</a><a>Schedule</a><a>Reports</a></nav>
+  <div class="r"><span>● Live</span><b>PO</b></div>
+</div>
+
+<section class="hero"><div class="in">
+  <div class="hl">
+    <div><div class="date">Monday 7 December</div><div class="clock mono" style="font-family:'Schibsted Grotesk'">13:10<small>Port operations</small></div></div>
+    <div class="stats">
+      <div><b>3<span style="font-size:22px;font-weight:500;color:#B9DAD7"> / 5</span></b><span>berths in use</span></div>
+      <div><b>6</b><span>calls today</span></div>
+      <div class="hot"><b>3</b><span>waiting for a berth</span></div>
+      <div><b>31.5<span style="font-size:22px;font-weight:500;color:#B9DAD7"> h</span></b><span>avg. turnaround</span></div>
+    </div>
+  </div>
+  <div class="rib" id="rib"><div class="line"></div><div class="past"></div><div class="nowl"><span>now</span></div></div>
+</div></section>
+
+<div class="wrap">
+  <main>
+    <h2>What happens next</h2><div class="sub">Every arrival and departure today, in order.</div>
+    <div class="grp">Done</div>
+    <div class="ev done"><span class="t">06:40</span><span class="dot"></span><div><div class="n">MSC MINA berthed</div><div class="m">Berth B02</div></div><span class="pill">Done</span></div>
+    <div class="ev done"><span class="t">09:15</span><span class="dot"></span><div><div class="n">PACIFIC BREEZE berthed</div><div class="m">Berth B04</div></div><span class="pill">Done</span></div>
+    <div class="grp">Coming up</div>
+    <div class="ev bad"><span class="t">16:00</span><span class="dot"></span><div><div class="n">MAERSK EUREKA arrives</div><div class="m">B01 is still occupied by MSC GULSUN until 21:30</div></div><span class="pill c">Resolve</span></div>
+    <div class="ev"><span class="t">18:45</span><span class="dot"></span><div><div class="n">MSC MINA departs</div><div class="m">Berth B02 · frees up for the evening</div></div><span class="pill">in 5 h 35 m</span></div>
+    <div class="ev"><span class="t">21:30</span><span class="dot"></span><div><div class="n">MSC GULSUN departs</div><div class="m">Berth B01</div></div><span class="pill">in 8 h 20 m</span></div>
+    <div class="ev bad"><span class="t">23:00</span><span class="dot"></span><div><div class="n">CMA CGM JACQUES SAADE arrives</div><div class="m">No berth assigned yet</div></div><span class="pill c">Assign</span></div>
+  </main>
+
+  <aside class="side">
+    <h2>Berths</h2>
+    <div class="berths">
+      <div class="b"><span class="c">B01</span><div><div class="v">MSC GULSUN</div><div class="u">until 21:30</div></div><span class="tag o">In use</span></div>
+      <div class="b"><span class="c">B02</span><div><div class="v">MSC MINA</div><div class="u">until 18:45</div></div><span class="tag o">In use</span></div>
+      <div class="b"><span class="c">B03</span><div><div class="v">Free</div><div class="u">no calls today</div></div><span class="tag f">Free</span></div>
+      <div class="b"><span class="c">B04</span><div><div class="v">PACIFIC BREEZE</div><div class="u">since 09:15</div></div><span class="tag o">In use</span></div>
+      <div class="b"><span class="c">B05</span><div><div class="v">Free</div><div class="u">no calls today</div></div><span class="tag f">Free</span></div>
+      <div class="b"><span class="c">B06</span><div><div class="v">Maintenance</div><div class="u">not available</div></div><span class="tag m">Closed</span></div>
+    </div>
+    <div class="need">
+      <h2>Waiting for a berth</h2>
+      <div class="q" style="margin-top:10px"><div><b>MAERSK ESSEX</b><span>Wed 10 Dec 06:00 → Thu 02:00</span></div><button class="btn">Assign</button></div>
+      <div class="q"><div><b>CMA CGM RIVOLI</b><span>Thu 11 Dec 08:00 → Fri 04:00</span></div><button class="btn">Assign</button></div>
+      <div class="q"><div><b>MAERSK EDINBURGH</b><span>Fri 12 Dec 02:00 → 18:00</span></div><button class="btn">Assign</button></div>
+      <div style="margin-top:14px"><button class="btn" style="background:var(--coral);margin:0;padding:12px 22px">Auto-assign all 3</button></div>
+    </div>
+  </aside>
+</div>
+<div class="foot">Sample data for the design draft.</div>
+
+<script>
+const rib=document.getElementById('rib');
+const hh=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+[0,3,6,9,12,15,18,21,24].forEach(h=>rib.insertAdjacentHTML('beforeend',`<span class="tk" style="left:${h/24*100}%">${String(h).padStart(2,'0')}</span>`));
+// [hour, label, 'up'|'dn', arrow, state]
+[[6.667,'MSC MINA','up','▲','done'],[9.25,'PACIFIC BREEZE','dn','▲','done'],[16,'MAERSK EUREKA','up','▲','bad'],[18.75,'MSC MINA','dn','▼','todo'],[21.5,'MSC GULSUN','up','▼','todo'],[23,'JACQUES SAADE','dn','▲','bad']]
+.forEach(([h,n,pos,a,s])=>rib.insertAdjacentHTML('beforeend',
+ `<div class="mk ${pos} ${s==='done'?'':s==='bad'?'bad':'todo'}" style="left:${Math.min(95,Math.max(3,h/24*100))}%"><div class="d">${a}</div><div class="l"><b>${n}</b><span>${hh(h)}</span></div></div>`));
+</script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assign berth — calendar grid</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Fira+Sans:wght@400;500;600&display=swap">
+<style>
+  :root{--bg:#F8F9FA;--card:#fff;--line:#DEE2E6;--line2:#E9ECEF;--tx:#212529;--mute:#586069;--amber:#F59E0B;--amber-l:#FEF3C7;--amber-d:#92400E;--red:#DC2626;--red-l:#FEE2E2;--bk:#CED4DA;--bkt:#343A40}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 'Fira Sans',system-ui,sans-serif}
+  .mono{font-family:'Fira Code',ui-monospace,monospace}
+  .wrap{display:grid;grid-template-columns:1fr 340px;gap:24px;padding:28px 40px;max-width:1440px;margin:0 auto}
+  h1{margin:0 0 2px;font-size:24px;font-weight:600}
+  .sub{color:var(--mute)}
+  .tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}
+  .tab{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+  .tab b{font-weight:500}
+  .tab small{color:var(--mute);font-size:14px}
+  .tab[aria-selected=true]{border-color:var(--tx);box-shadow:inset 0 -3px 0 var(--amber)}
+  .tab[disabled]{cursor:not-allowed;background:#F1F3F5}.tab[disabled] small{color:#586069}
+  .cal{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .head{display:grid;grid-template-columns:56px repeat(4,1fr);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:3}
+  .head div{padding:10px 12px;font-weight:500;border-left:1px solid var(--line2)}
+  .head div small{color:var(--mute);font-weight:400;margin-left:4px}
+  .head .tz{border:0;font-size:12px;color:var(--mute);padding-top:14px}
+  .grid{display:grid;grid-template-columns:56px repeat(4,1fr);height:682px;padding-top:10px}
+  .hours{position:relative}
+  .hours span{position:absolute;right:8px;font-size:12px;color:var(--mute);transform:translateY(-7px)}
+  .col{position:relative;border-left:1px solid var(--line2);cursor:crosshair;
+    background:repeating-linear-gradient(to bottom,transparent 0 27px,var(--line2) 27px 28px)}
+  .out{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#f1f3f5 0 6px,#e9ecef 6px 7px);pointer-events:none}
+  .ev{position:absolute;left:4px;right:4px;border-radius:6px;padding:4px 8px;font-size:14px;overflow:hidden;pointer-events:none}
+  .bk{background:var(--bk);color:var(--bkt);border-left:3px solid #6C757D}
+  .bk b{font-weight:500;display:block}
+  .sel{background:var(--amber);color:#2b1a02;box-shadow:0 4px 14px #f59e0b55;z-index:2}
+  .sel.bad{background:#DC2626d9;color:#fff;box-shadow:0 4px 14px #dc262655}
+  .ev b{font-size:14px}
+  .rail{position:sticky;top:28px;align-self:start;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{margin:0 0 8px;font-size:14px;font-weight:500;color:var(--mute);text-transform:none;letter-spacing:0}
+  .when{font-size:18px;font-weight:500;line-height:1.35}
+  .arrow{color:var(--mute);padding:0 4px}
+  .state{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:14px}
+  .ok{background:#ECFDF5;color:#047857}.no{background:var(--red-l);color:#991B1B}
+  .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--mute);font-size:14px}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:8px 12px;color:var(--tx)}
+  button:hover{border-color:#adb5bd}
+  button.sq{width:32px;padding:5px 0}
+  button.primary{background:var(--amber);border-color:var(--amber);color:#2b1a02;font-weight:600;padding:12px;width:100%}
+  button.primary:disabled{opacity:.4;cursor:not-allowed}
+  button:focus-visible,.tab:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+  dt{color:var(--mute)} dd{margin:0;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Assign berth</h1>
+    <div class="sub">MSC MINA · requested Wed 10 Dec 06:00 → Thu 11 Dec 02:00</div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="cal">
+      <div class="head" id="head"><div class="tz mono">local</div></div>
+      <div class="grid" id="grid"><div class="hours" id="hours"></div></div>
+    </div>
+  </div>
+
+  <aside class="rail">
+    <div class="card">
+      <h2>Your window</h2>
+      <div class="when" id="when"></div>
+      <div class="state" id="state"></div>
+      <div class="row"><span>Stay</span>
+        <span style="display:flex;gap:8px;align-items:center"><button class="sq" id="dm" aria-label="Shorter by 1 hour">−</button><b class="mono" id="dur" style="color:var(--tx);min-width:46px;text-align:center"></b><button class="sq" id="dp" aria-label="Longer by 1 hour">+</button></span></div>
+      <div class="quick"><button id="req">Use requested</button><button id="best">Best fit</button></div>
+    </div>
+    <div class="card">
+      <h2>Vessel</h2>
+      <dl><dt>Name</dt><dd>MSC MINA</dd><dt>IMO</dt><dd class="mono">9784934</dd><dt>Type</dt><dd>Container</dd><dt>LOA / draft</dt><dd class="mono">366 m / 15.5 m</dd><dt>Tide window</dt><dd class="mono">Tue 04:00 → Fri 20:00</dd></dl>
+    </div>
+    <button class="primary" id="go">Assign B01</button>
+  </aside>
+</div>
+
+<script>
+const TIDE=[4,68], ROW=28;                       // px per hour
+const DAYS=[['Tue',9],['Wed',10],['Thu',11],['Fri',12]];
+const BERTHS=[
+  {c:'B01',s:'450 m · gantry',ok:true,bk:[[6,22,'MAERSK ESSEX'],[56,78,'MSC ISHY']]},
+  {c:'B02',s:'400 m · gantry',ok:true,bk:[[2,18,'MAERSK EDINBURGH'],[38,58,'CMA CGM RIVOLI']]},
+  {c:'B03',s:'needs gantry',ok:false,bk:[]},{c:'B04',s:'needs gantry',ok:false,bk:[]},
+];
+const REQ={start:30,dur:20}, BEST={berth:'B01',start:30};
+let S={berth:'B01',start:30,dur:20};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=h=>{const d=Math.floor(h/24);return `${DAYS[d]?DAYS[d][0]+' '+DAYS[d][1]:'Sat 13'} Dec ${pad(Math.floor(h%24))}:${pad(Math.round((h%1)*60))}`};
+const durTxt=d=>{const dd=Math.floor(d/24),hh=d%24;return (dd?dd+'d ':'')+(hh%1?hh.toFixed(1):hh)+'h'};
+
+const head=document.getElementById('head'), grid=document.getElementById('grid'), hours=document.getElementById('hours');
+for(let h=0;h<24;h+=2) hours.insertAdjacentHTML('beforeend',`<span class="mono" style="top:${h*ROW}px">${pad(h)}:00</span>`);
+DAYS.forEach(([n,d],i)=>{
+  head.insertAdjacentHTML('beforeend',`<div>${n}<small>${d} Dec</small></div>`);
+  const col=document.createElement('div'); col.className='col'; col.dataset.day=i; grid.appendChild(col);
+});
+const tabs=document.getElementById('tabs');
+BERTHS.forEach(b=>{const t=document.createElement('button');t.className='tab';t.disabled=!b.ok;t.role='tab';t.dataset.b=b.c;
+  t.innerHTML=`<b class="mono">${b.c}</b><small>${b.s}</small>`;t.onclick=()=>{S.berth=b.c;render()};tabs.appendChild(t)});
+
+// draw [a,b) hours as per-day segments inside the columns
+function segs(a,b,cls,html){
+  for(let i=0;i<4;i++){
+    const s=Math.max(a,i*24), e=Math.min(b,(i+1)*24); if(e<=s) continue;
+    const el=document.createElement('div'); el.className='ev '+cls;
+    el.style.top=(s-i*24)*ROW+'px'; el.style.height=Math.max(14,(e-s)*ROW-2)+'px'; el.innerHTML=html;
+    grid.children[i+1].appendChild(el); el._tmp=true;
+  }
+}
+function render(){
+  document.querySelectorAll('.ev,.out').forEach(e=>e.remove());
+  const b=BERTHS.find(x=>x.c===S.berth), e=S.start+S.dur;
+  // hours outside the tide window are hatched
+  for(let i=0;i<4;i++){
+    const col=grid.children[i+1], lo=i*24, hi=lo+24;
+    [[lo,Math.min(hi,TIDE[0])],[Math.max(lo,TIDE[1]),hi]].forEach(([s,f])=>{ if(f>s){const o=document.createElement('div');o.className='out';o.style.top=(s-lo)*ROW+'px';o.style.height=(f-s)*ROW+'px';col.appendChild(o)}});
+  }
+  b.bk.forEach(x=>segs(x[0],x[1],'bk',`<b>${x[2]}</b>`));
+  const cf=b.bk.filter(x=>S.start<x[1]&&e>x[0]), outside=S.start<TIDE[0]||e>TIDE[1], bad=cf.length||outside;
+  segs(S.start,e,'sel'+(bad?' bad':''),`<b>${bad?'Conflict':'MSC MINA'}</b>`);
+  tabs.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.b===S.berth));
+  document.getElementById('when').innerHTML=`<span class="mono">${S.berth}</span><br>${fmt(S.start)}<span class="arrow">→</span>${fmt(e)}`;
+  document.getElementById('dur').textContent=durTxt(S.dur);
+  const st=document.getElementById('state');
+  st.className='state '+(bad?'no':'ok');
+  st.textContent=cf.length?`Overlaps ${cf[0][2]} (${fmt(cf[0][0])} → ${fmt(cf[0][1])})`:outside?'Runs outside the tide window':'Free, and inside the tide window';
+  const go=document.getElementById('go'); go.disabled=!!bad; go.textContent=`Assign ${S.berth}`;
+}
+grid.addEventListener('click',ev=>{
+  const col=ev.target.closest('.col'); if(!col) return;
+  const r=col.getBoundingClientRect();
+  S.start=+col.dataset.day*24+Math.round((ev.clientY-r.top)/ROW*2)/2; render();
+});
+dm.onclick=()=>{S.dur=Math.max(1,S.dur-1);render()}; dp.onclick=()=>{S.dur+=1;render()};
+req.onclick=()=>{S.start=REQ.start;S.dur=REQ.dur;render()};
+best.onclick=()=>{S={berth:BEST.berth,start:BEST.start,dur:20};render()};
+render();
+</script>
+</body>
+</html>

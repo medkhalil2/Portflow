@@ -1,0 +1,605 @@
+<div class="p-4 lg:p-6 space-y-5 max-w-[1600px] mx-auto">
+  <!-- Page header. Quiet chrome: no icon tile, no jargon, one live indicator. -->
+  <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-neutral-200 dark:border-neutral-800">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-xl font-medium text-neutral-900 dark:text-neutral-50">
+          {{ authService.isPortOps() ? 'Port operations' : 'Fleet operations' }}
+        </h1>
+        <!-- Status reads as plain text with a dot, not a glowing tracked pill.
+             The dot no longer pulses; a steady dot already means connected. -->
+        <span class="inline-flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+          <span
+            class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+            [ngClass]="isConnected() ? 'bg-success-600 dark:bg-success-500' : 'bg-neutral-400 dark:bg-neutral-600'"
+          ></span>
+          {{ isConnected() ? 'Live' : 'Reconnecting' }}
+        </span>
+      </div>
+      <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1 truncate">
+        {{ authService.isPortOps() ? 'Berth allocation and vessel call scheduling' : shippingLineLabel() }}
+      </p>
+    </div>
+
+      <!-- One primary action, one secondary. Plain verbs, no jargon. -->
+      <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+        @if (authService.isPortOps()) {
+          <button
+            type="button"
+            (click)="optimizePendingCalls()"
+            [disabled]="isOptimizing()"
+            class="btn btn-primary btn-sm text-xs gap-2"
+          >
+            @if (isOptimizing()) {
+              <svg class="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none" />
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Assigning
+            } @else {
+              Auto-assign berths@if (pendingRequestsCount() > 0) { ({{ pendingRequestsCount() }})}
+            }
+          </button>
+          @if (conflictAlerts().length > 0) {
+            <a routerLink="/schedule" class="btn btn-danger btn-sm text-xs">
+              Resolve {{ conflictAlerts().length }} conflict{{ conflictAlerts().length === 1 ? '' : 's' }}
+            </a>
+          }
+          <a routerLink="/schedule" class="btn btn-secondary btn-sm text-xs">Schedule</a>
+        } @else {
+          <a routerLink="/vessel-calls/new" class="btn btn-primary btn-sm text-xs">Request berth</a>
+          <a routerLink="/vessels" class="btn btn-secondary btn-sm text-xs">My fleet</a>
+        }
+      </div>
+  </header>
+
+  <!-- Loading Skeletons -->
+  @if (isLoading()) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="h-28 rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] animate-pulse"></div>
+      }
+    </div>
+  } @else {
+    @if (loadError()) {
+      <div role="alert" class="rounded-xl border border-red-300 dark:border-red-800/70 bg-red-50/70 dark:bg-red-950/25 p-4 flex items-start gap-3">
+        <svg class="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-red-800 dark:text-red-200">Some dashboard data could not be loaded</p>
+          <p class="text-xs text-red-700 dark:text-red-300 mt-0.5">
+            The figures below may be incomplete or out of date. Check your connection, then retry.
+          </p>
+        </div>
+        <button type="button" (click)="refreshNow()" class="btn btn-secondary btn-sm text-xs ml-auto flex-shrink-0">
+          Retry
+        </button>
+      </div>
+    }
+
+    <!-- PORT OPS KPI STRIP. Four cards, each a real figure from the API.
+         The former fifth card ("Tidal Clearance") was entirely hardcoded
+         (13:30-18:45 UTC, +1.8m, 16.5m) and has been removed rather than
+         shown as if it were live data. -->
+    @if (authService.isPortOps()) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Berth occupancy -->
+        <div class="card p-5 flex flex-col justify-between">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Berths occupied</p>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span class="text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">
+              {{ summaryData()?.occupiedBerths ?? occupiedBerthsCount() }}<span class="text-neutral-400 dark:text-neutral-500">/{{ summaryData()?.totalBerths ?? berthsWithStatus().length }}</span>
+            </span>
+            <span class="text-sm text-neutral-500 dark:text-neutral-400 tabular-nums">{{ summaryData()?.utilizationPercent ?? 0 }}%</span>
+          </div>
+          <div
+            class="mt-3 h-1 w-full rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden"
+            role="progressbar"
+            aria-label="Berth utilisation"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="summaryData()?.utilizationPercent ?? 0"
+          >
+            <div
+              class="h-full rounded-full bg-neutral-700 dark:bg-neutral-300 transition-[width] duration-300"
+              [style.width.%]="summaryData()?.utilizationPercent ?? 0"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Call pipeline -->
+        <div class="card p-5 flex flex-col justify-between">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Vessel calls</p>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span class="text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">{{ allCalls().length }}</span>
+            <span class="text-sm text-neutral-500 dark:text-neutral-400">scheduled</span>
+          </div>
+          <p class="mt-3 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+            {{ berthedCount() }} berthed &middot; {{ confirmedCount() }} confirmed &middot; {{ pendingRequestsCount() }} pending
+          </p>
+        </div>
+
+        <!-- Conflicts. The one place the accent is allowed to appear. -->
+        <div class="card p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Berth conflicts</p>
+            @if (conflictAlerts().length > 0) {
+              <a routerLink="/schedule" class="text-xs text-danger-700 dark:text-danger-400 hover:underline">Resolve</a>
+            }
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span
+              class="text-2xl font-medium tabular-nums"
+              [ngClass]="conflictAlerts().length > 0 ? 'text-danger-700 dark:text-danger-400' : 'text-neutral-900 dark:text-neutral-50'"
+            >{{ conflictAlerts().length }}</span>
+            <span class="text-sm text-neutral-500 dark:text-neutral-400">
+              {{ conflictAlerts().length === 1 ? 'overlap' : 'overlaps' }}
+            </span>
+          </div>
+          <p class="mt-3 text-xs text-neutral-500 dark:text-neutral-400 truncate">
+            {{ conflictAlerts().length > 0 ? 'Overlapping windows on one berth' : 'No overlapping berth windows' }}
+          </p>
+        </div>
+
+        <!-- Turnaround. No invented fallback and no invented benchmark. -->
+        <div class="card p-5 flex flex-col justify-between">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Average turnaround</p>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            @if (summaryData()?.avgTurnaroundHours) {
+              <span class="text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">{{ summaryData()!.avgTurnaroundHours }}</span>
+              <span class="text-sm text-neutral-500 dark:text-neutral-400">hours</span>
+            } @else {
+              <span class="text-2xl font-medium text-neutral-400 dark:text-neutral-600">&mdash;</span>
+            }
+          </div>
+          <p class="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
+            {{ summaryData()?.avgTurnaroundHours ? 'Departed calls, last 7 days' : 'No completed calls in the last 7 days' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- GRAPHICAL INTERACTIVE BERTH MAP + BERTH COCKPIT SECTION -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-baseline gap-3">
+            <h2 class="text-body font-medium text-neutral-900 dark:text-neutral-50">Berths</h2>
+            <span class="text-caption text-neutral-500 dark:text-neutral-400 tabular-nums">
+              {{ berthsWithStatus().length }}
+            </span>
+          </div>
+
+          <div class="inline-flex rounded-lg border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-0.5 self-start">
+            <button
+              type="button"
+              (click)="cockpitView.set('split')"
+              class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+              [class]="cockpitView() === 'split' ? 'bg-[#12263A] text-white dark:bg-[#F4F8F9] dark:text-[#12263A]' : 'text-[#52667A] hover:text-[#12263A] dark:text-[#9FB3C4]'"
+            >
+              Map and cards
+            </button>
+            <button
+              type="button"
+              (click)="cockpitView.set('map')"
+              class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+              [class]="cockpitView() === 'map' ? 'bg-[#12263A] text-white dark:bg-[#F4F8F9] dark:text-[#12263A]' : 'text-[#52667A] hover:text-[#12263A] dark:text-[#9FB3C4]'"
+            >
+              Map
+            </button>
+            <button
+              type="button"
+              (click)="cockpitView.set('cards')"
+              class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+              [class]="cockpitView() === 'cards' ? 'bg-[#12263A] text-white dark:bg-[#F4F8F9] dark:text-[#12263A]' : 'text-[#52667A] hover:text-[#12263A] dark:text-[#9FB3C4]'"
+            >
+              Cards
+            </button>
+          </div>
+        </div>
+
+        @if (cockpitView() !== 'cards') {
+          <app-port-berth-map [berths]="mapBerths()" />
+        }
+
+        @if (cockpitView() !== 'map') {
+          <!-- 3x2 Berth Cockpit Cards (Stitch Image 3) -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            @for (berth of mapBerths(); track berth.id) {
+              @let effStatus = berth.liveStatus || berth.status;
+              @let conflict = hasConflict(berth.id);
+              <div
+                class="rounded-xl border bg-white dark:bg-[#12263A] p-4 shadow-sm transition-all flex flex-col justify-between"
+                [ngClass]="conflict
+                  ? 'border-red-400 bg-red-50/40 dark:border-red-700 dark:bg-red-950/20'
+                  : 'border-[#DDE5EA] dark:border-[#24405A] hover:border-[#9FB3C4] dark:hover:border-[#52667A]'"
+              >
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold font-mono text-[#12263A] dark:text-[#F4F8F9]">{{ berth.code }}</span>
+                        @if (conflict) {
+                          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-red-600 text-white">CONFLICT DETECTED</span>
+                        } @else if (effStatus === 'BERTHED' || effStatus === 'OCCUPIED') {
+                          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50">OCCUPIED</span>
+                        } @else if (effStatus === 'MAINTENANCE') {
+                          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#E8EFF3] text-[#3E5B73] border border-[#C5D3DD] dark:bg-[#24405A] dark:text-[#C5D3DD]">MAINTENANCE</span>
+                        } @else {
+                          <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#F4F8F9] text-[#3E5B73] border border-[#DDE5EA] dark:bg-[#24405A] dark:text-[#C5D3DD]">AVAILABLE</span>
+                        }
+                      </div>
+                      <p class="text-xs text-[#52667A] dark:text-[#9FB3C4] mt-0.5">{{ berth.name }}</p>
+                    </div>
+                    <span class="text-[11px] font-mono text-[#52667A] dark:text-[#9FB3C4]">{{ berth.craneProfile }}</span>
+                  </div>
+
+                  <div class="rounded-lg bg-[#F4F8F9] dark:bg-[#0B1A28] border border-[#E8EFF3] dark:border-[#24405A] p-3">
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <p class="text-[10px] font-mono uppercase text-[#52667A] dark:text-[#9FB3C4]">Berth Spec</p>
+                        <p class="font-mono font-semibold text-[#12263A] dark:text-[#F4F8F9]">{{ berth.length }}m LOA | {{ berth.maxDraft }}m Draft</p>
+                      </div>
+                      <div>
+                        <p class="text-[10px] font-mono uppercase text-[#52667A] dark:text-[#9FB3C4]">Current Vessel</p>
+                        <p class="font-semibold text-[#12263A] dark:text-[#F4F8F9] truncate">
+                          {{ berth.currentCall?.vesselName || 'No vessel berthed' }}
+                        </p>
+                      </div>
+                    </div>
+
+                    @if (berth.currentCall) {
+                      <div class="mt-2.5 pt-2.5 border-t border-[#DDE5EA] dark:border-[#24405A] flex items-center gap-3">
+                        <img
+                          [src]="getShipPhoto(berth.currentCall.vesselType)"
+                          [alt]="berth.currentCall.vesselName || 'Vessel'"
+                          class="w-16 h-10 rounded object-cover border border-[#C5D3DD] dark:border-[#3E5B73] flex-shrink-0"
+                        loading="lazy"
+                        decoding="async"
+                        />
+                        <div class="min-w-0 flex-1">
+                          <p class="text-xs font-semibold text-[#12263A] dark:text-[#F4F8F9] truncate">
+                            {{ berth.currentCall.vesselName }}
+                          </p>
+                          <p class="text-[11px] font-mono text-[#52667A] dark:text-[#9FB3C4] truncate">
+                            Line: {{ berth.currentCall.shippingLineCode || 'N/A' }} · {{ getVesselTypeLabel(berth.currentCall.vesselType) }}
+                          </p>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <div class="mt-3 pt-2.5 border-t border-[#E8EFF3] dark:border-[#24405A] flex items-center justify-between text-xs">
+                  <a [routerLink]="['/berths', berth.id]" class="font-medium text-[#3E5B73] dark:text-[#C5D3DD] hover:underline">
+                    Berth Specs →
+                  </a>
+                  @if (berth.currentCall?.id) {
+                    <a [routerLink]="['/vessel-calls', berth.currentCall!.id]" class="px-2.5 py-1 rounded bg-[#12263A] text-white dark:bg-[#F4F8F9] dark:text-[#12263A] font-medium text-[11px]">
+                      Inspect Call
+                    </a>
+                  } @else {
+                    <a routerLink="/vessel-calls" class="px-2.5 py-1 rounded border border-[#C5D3DD] dark:border-[#3E5B73] text-[#12263A] dark:text-[#F4F8F9] font-medium text-[11px] hover:bg-[#E8EFF3] dark:hover:bg-[#24405A]">
+                      Assign Slot
+                    </a>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- LIVE MOVEMENT MATRIX & PORT ARRIVAL QUEUE (Stitch Image 3) -->
+      <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#DDE5EA] dark:border-[#24405A] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-body font-medium text-neutral-900 dark:text-neutral-50">Arrival queue</h2>
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#E8EFF3] dark:bg-[#24405A] text-[#3E5B73] dark:text-[#C5D3DD]">
+              {{ allCalls().length }} Operations Logged
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              [value]="queueSearch()"
+              (input)="queueSearch.set($any($event.target).value)"
+              placeholder="Search IMO / Vessel / Line..."
+              class="input py-1.5 px-3 text-xs w-56"
+            />
+            <a routerLink="/vessel-calls" class="btn btn-secondary btn-sm text-xs whitespace-nowrap">
+              Full Queue →
+            </a>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[#DDE5EA] dark:border-[#24405A] bg-[#F4F8F9] dark:bg-[#0B1A28] text-[10px] font-mono uppercase tracking-wider text-[#52667A] dark:text-[#9FB3C4]">
+                <th class="py-3 px-4">Vessel &amp; Ship Photo</th>
+                <th class="py-3 px-3">Line</th>
+                <th class="py-3 px-3">Type</th>
+                <th class="py-3 px-3">LOA × Draft</th>
+                <th class="py-3 px-3">Req ETA / ETD</th>
+                <th class="py-3 px-3">Assigned</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-4 text-right">Dispatch Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E8EFF3] dark:divide-[#24405A] text-xs">
+              @for (call of filteredQueueCalls(); track call.id) {
+                @let isClash = call.conflicts && call.conflicts.length > 0;
+                <tr [ngClass]="isClash ? 'bg-red-50/60 dark:bg-red-950/20' : 'hover:bg-[#F4F8F9] dark:hover:bg-[#1A3249]/60'">
+                  <td class="py-2.5 px-4">
+                    <div class="flex items-center gap-3">
+                      <img
+                        [src]="getShipPhoto(call.vessel?.type)"
+                        [alt]="call.vessel?.name || 'Vessel'"
+                        class="w-12 h-8 rounded object-cover border border-[#C5D3DD] dark:border-[#3E5B73] flex-shrink-0"
+                      loading="lazy"
+                      decoding="async"
+                      />
+                      <div class="min-w-0">
+                        <a [routerLink]="['/vessel-calls', call.id]" class="font-semibold text-[#12263A] dark:text-[#F4F8F9] hover:underline block truncate">
+                          {{ call.vessel?.name || 'Unknown Vessel' }}
+                        </a>
+                        <span class="font-mono text-[10px] text-[#52667A] dark:text-[#9FB3C4]">IMO {{ call.vessel?.imo || '—' }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-3">
+                    <span class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-[#E8EFF3] dark:bg-[#24405A] text-[#12263A] dark:text-[#F4F8F9]">
+                      {{ call.shippingLine?.code || '—' }}
+                    </span>
+                  </td>
+                  <td class="py-2.5 px-3 text-[#3E5B73] dark:text-[#C5D3DD]">
+                    {{ getVesselTypeLabel(call.vessel?.type) }}
+                  </td>
+                  <td class="py-2.5 px-3 font-mono text-[#12263A] dark:text-[#F4F8F9]">
+                    {{ call.vessel?.loa ?? '—' }}m × {{ call.vessel?.draft ?? '—' }}m
+                  </td>
+                  <td class="py-2.5 px-3 font-mono text-[11px] text-[#3E5B73] dark:text-[#C5D3DD]">
+                    <div>{{ formatDateTime(call.requestedETA) }}</div>
+                    <div class="text-[#52667A] dark:text-[#9FB3C4]">{{ formatDateTime(call.requestedETD) }}</div>
+                  </td>
+                  <td class="py-2.5 px-3 font-mono font-semibold text-[#12263A] dark:text-[#F4F8F9]">
+                    @if (call.assignedBerth) {
+                      <span>Berth {{ call.assignedBerth.code }}</span>
+                    } @else {
+                      <span class="text-[#52667A] dark:text-[#9FB3C4] font-normal">Unassigned</span>
+                    }
+                  </td>
+                  <td class="py-2.5 px-3">
+                    @if (isClash) {
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">CONFLICT</span>
+                    } @else {
+                      <span [class]="getStatusClass(call.status)">{{ call.status }}</span>
+                    }
+                  </td>
+                  <td class="py-2.5 px-4 text-right">
+                    <a
+                      [routerLink]="['/vessel-calls', call.id]"
+                      class="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-medium transition-colors"
+                      [ngClass]="isClash
+                        ? 'bg-red-600 text-white hover:bg-red-700'
+                        : !call.assignedBerth
+                          ? 'bg-[#12263A] text-white dark:bg-[#F4F8F9] dark:text-[#12263A]'
+                          : 'border border-[#C5D3DD] dark:border-[#3E5B73] text-[#12263A] dark:text-[#F4F8F9] hover:bg-[#E8EFF3] dark:hover:bg-[#24405A]'"
+                    >
+                      {{ isClash ? 'Resolve Berth' : !call.assignedBerth ? 'Assign Berth' : 'Inspect Call' }}
+                    </a>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="8" class="py-8 text-center text-xs text-[#52667A] dark:text-[#9FB3C4]">
+                    No vessel calls match your search.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- STREAMING TELEMETRY CHARTS -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <app-streaming-chart
+          title="Berth Utilization Telemetry"
+          subtitle="Real-time occupancy percentage over 5 minutes"
+          [data]="berthUtilizationHistory()"
+          [config]="{ maxPoints: 60, updateInterval: 5000, yAxisLabel: '%', showAnomalies: true, anomalyThreshold: 2, color: 'var(--chart-primary)' }"
+          [height]="190"
+        />
+        <app-streaming-chart
+          title="Active Vessel Calls"
+          subtitle="Live count of confirmed and berthed vessels"
+          [data]="activeCallsHistory()"
+          [config]="{ maxPoints: 60, updateInterval: 5000, yAxisLabel: 'calls', showAnomalies: true, anomalyThreshold: 2, color: 'var(--chart-success)' }"
+          [height]="190"
+        />
+      </div>
+    }
+
+    <!-- SHIPPING AGENT VIEW -->
+    @if (authService.isShippingAgent()) {
+      <!-- NEXT ARRIVAL. The moment of this screen: the one vessel that needs
+           attention next, given room and the only accent on the page when it
+           is close. Everything else stays neutral so this reads first. -->
+      @if (nextArrival(); as next) {
+        <section
+          class="rounded-xl border p-5 lg:p-6"
+          [ngClass]="next.urgent
+            ? 'border-accent-300 bg-accent-50 dark:border-accent-900 dark:bg-accent-950/30'
+            : 'border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900'"
+          aria-labelledby="next-arrival-heading"
+        >
+          <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+            <div class="min-w-0">
+              <p id="next-arrival-heading" class="text-xs text-neutral-500 dark:text-neutral-400">Next arrival</p>
+              <p class="mt-2 text-2xl font-medium text-neutral-900 dark:text-neutral-50 truncate">
+                {{ next.call.vessel?.name || 'Vessel' }}
+              </p>
+              <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400 tabular-nums">
+                IMO {{ next.call.vessel?.imo || '&mdash;' }}
+                @if (next.call.vessel?.type) {
+                  <span class="mx-2 text-neutral-300 dark:text-neutral-700">/</span>{{ getVesselTypeLabel(next.call.vessel?.type) }}
+                }
+              </p>
+            </div>
+
+            <!-- Three facts on one baseline, figures aligned in their columns. -->
+            <div class="flex items-end gap-8 sm:gap-10 flex-shrink-0">
+              <div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400">Arrives</p>
+                <p
+                  class="mt-2 text-base tabular-nums"
+                  [ngClass]="next.urgent
+                    ? 'text-accent-800 dark:text-accent-300 font-medium'
+                    : 'text-neutral-900 dark:text-neutral-50'"
+                >{{ next.relative }}</p>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
+                  {{ formatDateTime(next.call.requestedETA) }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400">Berth</p>
+                @if (next.call.assignedBerth) {
+                  <p class="mt-2 text-base text-neutral-900 dark:text-neutral-50 tabular-nums">{{ next.call.assignedBerth.code }}</p>
+                } @else {
+                  <p class="mt-2 text-base text-neutral-500 dark:text-neutral-400">Not assigned</p>
+                }
+              </div>
+              <a [routerLink]="['/vessel-calls', next.call.id]" class="btn btn-secondary btn-sm text-xs flex-shrink-0">
+                Open
+              </a>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Fleet figures. Plain counts with a real comparison under each, no
+           icons and no mini charts: these are counts, not trends. -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card p-5">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Active calls</p>
+          <p class="mt-2 text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">{{ myActiveCalls().length }}</p>
+          <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">of {{ myCalls().length }} total</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Awaiting berth</p>
+          <p
+            class="mt-2 text-2xl font-medium tabular-nums"
+            [ngClass]="awaitingBerthCount() > 0 ? 'text-accent-800 dark:text-accent-300' : 'text-neutral-900 dark:text-neutral-50'"
+          >{{ awaitingBerthCount() }}</p>
+          <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+            {{ awaitingBerthCount() > 0 ? 'Waiting on port operations' : 'All calls assigned' }}
+          </p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Arriving next 24h</p>
+          <p class="mt-2 text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">{{ arrivingNext24h() }}</p>
+          <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{{ upcomingETACount() }} scheduled overall</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs text-neutral-500 dark:text-neutral-400">Fleet</p>
+          <p class="mt-2 text-2xl font-medium text-neutral-900 dark:text-neutral-50 tabular-nums">{{ myVesselsCount() }}</p>
+          <p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+            {{ myVesselsCount() === 1 ? 'vessel registered' : 'vessels registered' }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Quay view. Agents can read berths, and seeing which are free is the
+           context they need before requesting one; this was Port Ops only. -->
+      @if (berthsWithStatus().length > 0) {
+        <section aria-labelledby="quay-heading" class="space-y-4">
+          <div class="flex items-baseline justify-between gap-3">
+            <div class="flex items-baseline gap-3">
+              <h2 id="quay-heading" class="text-body font-medium text-neutral-900 dark:text-neutral-50">Quay</h2>
+              <span class="text-caption text-neutral-500 dark:text-neutral-400 tabular-nums">
+                {{ freeBerthCount() }} of {{ berthsWithStatus().length }} free
+              </span>
+            </div>
+            <a routerLink="/berths" class="text-xs text-neutral-500 dark:text-neutral-400 hover:underline">All berths</a>
+          </div>
+          <app-port-berth-map
+            [berths]="agentMapBerths()"
+            title="Quay"
+            subtitle="Select a berth to see its capacity and current vessel"
+          />
+        </section>
+      }
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2">
+          <app-active-calls [calls]="myCalls()" [showHeader]="true" />
+        </div>
+
+        <div class="space-y-6">
+          <!-- Awaiting berth: the agent's follow-up queue, made reachable. -->
+          <div class="card p-5">
+            <div class="flex items-baseline justify-between gap-3 mb-4">
+              <h2 class="text-sm font-medium text-neutral-900 dark:text-neutral-50">Awaiting berth</h2>
+              @if (awaitingBerthCount() > 0) {
+                <span class="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">{{ awaitingBerthCount() }}</span>
+              }
+            </div>
+            @if (awaitingBerthCalls().length === 0) {
+              <p class="text-sm text-neutral-500 dark:text-neutral-400">Every call has a berth assigned</p>
+            } @else {
+              <ul class="-mx-2">
+                @for (call of awaitingBerthCalls(); track call.id) {
+                  <li>
+                    <a
+                      [routerLink]="['/vessel-calls', call.id]"
+                      class="flex items-baseline justify-between gap-3 px-2 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    >
+                      <span class="text-sm text-neutral-900 dark:text-neutral-50 truncate">
+                        {{ call.vessel?.name || 'Vessel' }}
+                      </span>
+                      <span class="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums flex-shrink-0">
+                        {{ formatDateTime(call.requestedETA) }}
+                      </span>
+                    </a>
+                  </li>
+                }
+              </ul>
+              @if (awaitingBerthCount() > awaitingBerthCalls().length) {
+                <a routerLink="/vessel-calls" class="inline-block mt-3 text-xs text-neutral-500 dark:text-neutral-400 hover:underline tabular-nums">
+                  {{ awaitingBerthCount() - awaitingBerthCalls().length }} more
+                </a>
+              }
+            }
+          </div>
+
+          <div class="card p-5">
+            <h2 class="text-sm font-medium text-neutral-900 dark:text-neutral-50 mb-4">Recent updates</h2>
+            @if (notifications().length === 0) {
+              <p class="text-sm text-neutral-500 dark:text-neutral-400">No updates yet</p>
+            } @else {
+              <ul class="-mx-2">
+                @for (notif of notifications(); track notif.id) {
+                  <li>
+                    <a
+                      [routerLink]="['/vessel-calls', notif.id]"
+                      class="block px-2 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                    >
+                      <div class="flex items-baseline justify-between gap-3">
+                        <span class="text-sm text-neutral-900 dark:text-neutral-50">{{ notif.title }}</span>
+                        <span class="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums flex-shrink-0">
+                          {{ formatDateTime(notif.timestamp) }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">{{ notif.message }}</p>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  }
+</div>

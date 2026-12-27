@@ -1,0 +1,227 @@
+<div class="p-4 lg:p-6 space-y-5 max-w-[1600px] mx-auto">
+  <!-- Header (Stitch Image 1 Style) -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div>
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#52667A] dark:text-[#9FB3C4]">
+        Infrastructure &amp; Fleet Registry · Master Data Configuration
+      </p>
+      <h1 class="text-xl lg:text-2xl font-bold tracking-tight text-[#12263A] dark:text-[#F4F8F9] mt-0.5">
+        Berths &amp; Terminal Infrastructure
+      </h1>
+      <p class="text-xs text-[#52667A] dark:text-[#9FB3C4] mt-0.5">
+        Manage physical quay constraints, crane profiles, hydrographic draft limits, and live berth occupancy
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a routerLink="/vessels" class="btn btn-secondary btn-sm text-xs">Vessel Fleet Registry</a>
+      @if (authService.isPortOps()) {
+      <a routerLink="new" class="btn btn-primary btn-sm text-xs gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+        </svg>
+        Configure Berth
+      </a>
+      }
+    </div>
+  </div>
+
+  <!-- 4 Infrastructure KPI Cards (Stitch Image 1) -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-4 shadow-sm">
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#52667A] dark:text-[#9FB3C4]">Total
+        Quay Length</p>
+      <p class="text-2xl font-bold font-mono text-[#12263A] dark:text-[#F4F8F9] mt-1">
+        {{ totalQuayLength() | number }} <span class="text-xs font-normal text-[#52667A]">meters</span>
+      </p>
+      <p class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">{{ berths().length }} Active
+        Sectors</p>
+    </div>
+
+    <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-4 shadow-sm">
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#52667A] dark:text-[#9FB3C4]">Max
+        Permissible Draft</p>
+      <p class="text-2xl font-bold font-mono text-[#12263A] dark:text-[#F4F8F9] mt-1">
+        {{ maxPermissibleDraft() }} <span class="text-xs font-normal text-[#52667A]">m Chart Datum</span>
+      </p>
+      <p class="text-[11px] text-[#52667A] dark:text-[#9FB3C4] mt-1">Tidal Clearance OK</p>
+    </div>
+
+    <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-4 shadow-sm">
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#52667A] dark:text-[#9FB3C4]">
+        Operational Berths</p>
+      <p class="text-2xl font-bold font-mono text-[#12263A] dark:text-[#F4F8F9] mt-1">
+        {{ operationalCount() }} <span class="text-xs font-normal text-[#52667A]">/ {{ berths().length }} Ready</span>
+      </p>
+      <p class="text-[11px] text-[#52667A] dark:text-[#9FB3C4] mt-1">Available &amp; Active Quays</p>
+    </div>
+
+    <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-4 shadow-sm">
+      <p class="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#52667A] dark:text-[#9FB3C4]">
+        Crane-Equipped Quays</p>
+      <p class="text-2xl font-bold font-mono text-[#12263A] dark:text-[#F4F8F9] mt-1">
+        {{ craneBerthsCount() }} <span class="text-xs font-normal text-[#52667A]">Quay Terminals</span>
+      </p>
+      <p class="text-[11px] text-[#52667A] dark:text-[#9FB3C4] mt-1">STS / Mobile / Rail Gantry</p>
+    </div>
+  </div>
+
+  <!-- Graphical Interactive Map for All Berths -->
+  @if (!isLoading() && mapBerths().length > 0) {
+  <app-port-berth-map [berths]="mapBerths()" title="Interactive Port Terminal &amp; Quay Layout"
+    subtitle="Graphical map of all berths with live ship assignments, crane profiles, and draft limits" />
+  }
+
+  <!-- Filter Bar -->
+  <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-3.5 shadow-sm">
+    <div class="flex flex-col sm:flex-row gap-3">
+      <div class="flex-1 relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#52667A]" fill="none" stroke="currentColor"
+          viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input type="text" [formControl]="searchControl" placeholder="Search berths by code or name..."
+          class="input pl-9 py-1.5 text-xs" />
+      </div>
+      <select [formControl]="statusControl" class="input w-auto py-1.5 text-xs">
+        <option value="">All Statuses</option>
+        @for (status of statusOptions(); track status) {
+        <option [value]="status">{{ status }}</option>
+        }
+      </select>
+      @if (hasActiveFilters()) {
+      <button type="button" (click)="clearFilters()" class="btn btn-secondary btn-sm text-xs whitespace-nowrap">Clear
+        filters</button>
+      }
+    </div>
+  </div>
+
+  <!-- Physical Berth Infrastructure & Mooring Matrix (Stitch Image 1) -->
+  <div class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-white dark:bg-[#12263A] p-4 shadow-sm">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-base font-bold text-[#12263A] dark:text-[#F4F8F9]">Physical Berth Infrastructure &amp; Mooring
+          Matrix</h2>
+        <p class="text-xs text-[#52667A] dark:text-[#9FB3C4]">Quay constraints, draft limits, crane equipment, and live
+          vessel occupancy</p>
+      </div>
+      <span
+        class="px-2.5 py-1 rounded text-[10px] font-mono font-semibold uppercase bg-[#E8EFF3] dark:bg-[#24405A] text-[#3E5B73] dark:text-[#C5D3DD]">
+        {{ berths().length }} Berths
+      </span>
+    </div>
+
+    @if (isLoading()) {
+    <div class="p-8 text-center">
+      <svg class="animate-spin h-7 w-7 mx-auto text-[#12263A] dark:text-[#F4F8F9]" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none" />
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+      </svg>
+      <p class="mt-2 text-xs text-[#52667A] dark:text-[#9FB3C4]">Loading berths...</p>
+    </div>
+    } @else if (berths().length === 0) {
+    <div class="p-8 text-center">
+      <p class="text-sm font-medium text-[#12263A] dark:text-[#F4F8F9]">No berths found</p>
+      @if (authService.isPortOps()) {
+      <p class="text-xs text-[#52667A] dark:text-[#9FB3C4] mt-1">Get started by configuring a new berth</p>
+      <a routerLink="new" class="btn btn-primary btn-sm mt-3 inline-flex">Add Berth</a>
+      }
+    </div>
+    } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      @for (item of mapBerths(); track item.id) {
+      <div
+        class="rounded-xl border border-[#DDE5EA] dark:border-[#24405A] bg-[#F4F8F9] dark:bg-[#0B1A28] p-4 hover:border-[#9FB3C4] dark:hover:border-[#52667A] transition-all flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span
+                class="px-2 py-1 rounded-md bg-[#12263A] dark:bg-[#24405A] text-[#F4F8F9] font-mono text-xs font-bold flex-shrink-0">
+                {{ item.code }}
+              </span>
+              <a [routerLink]="[item.id]" class="min-w-0 group">
+                <p class="font-semibold text-sm text-[#12263A] dark:text-[#F4F8F9] group-hover:underline truncate">{{
+                  item.name }}</p>
+              </a>
+            </div>
+            <span
+              class="flex items-center gap-1.5 flex-shrink-0 px-2 py-0.5 rounded text-[10px] font-mono font-semibold"
+              [class]="getStatusBadgeClass(item.status)">
+              <span class="w-1.5 h-1.5 rounded-full" [class]="getStatusDotClass(item.status)"></span>
+              {{ item.status === 'FREE' ? 'OPERATIONAL' : item.status }}
+            </span>
+          </div>
+
+          <!-- Spec Box -->
+          <div
+            class="rounded-lg bg-white dark:bg-[#12263A] border border-[#E8EFF3] dark:border-[#24405A] p-3 grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <p class="text-[10px] font-mono text-[#52667A] dark:text-[#9FB3C4] uppercase">Max LOA</p>
+              <p class="font-mono font-bold text-[#12263A] dark:text-[#F4F8F9]">{{ item.length }} m</p>
+            </div>
+            <div>
+              <p class="text-[10px] font-mono text-[#52667A] dark:text-[#9FB3C4] uppercase">Max Draft</p>
+              <p class="font-mono font-bold text-[#12263A] dark:text-[#F4F8F9]">{{ item.maxDraft }} m CD</p>
+            </div>
+            <div>
+              <p class="text-[10px] font-mono text-[#52667A] dark:text-[#9FB3C4] uppercase">Crane</p>
+              <p class="font-mono font-bold text-[#12263A] dark:text-[#F4F8F9] truncate">{{ item.craneProfile }}</p>
+            </div>
+          </div>
+
+          <!-- Current Docked Vessel with Ship Photo -->
+          @if (item.currentCall) {
+          <div
+            class="mt-2.5 rounded-lg bg-white dark:bg-[#12263A] border border-[#E8EFF3] dark:border-[#24405A] p-2.5 flex items-center gap-3">
+            <img [src]="getShipPhoto(item.currentCall.vesselType)" [alt]="item.currentCall.vesselName || 'Vessel'"
+              class="w-14 h-9 rounded object-cover border border-[#C5D3DD] dark:border-[#3E5B73] flex-shrink-0" loading="lazy" decoding="async" />
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-semibold text-[#12263A] dark:text-[#F4F8F9] truncate">{{
+                item.currentCall.vesselName }}</p>
+              <p class="text-[10px] font-mono text-[#52667A] dark:text-[#9FB3C4]">{{ item.currentCall.shippingLineCode
+                || 'ACTIVE CALL' }}</p>
+            </div>
+          </div>
+          }
+        </div>
+
+        <!-- Action Footer -->
+        <div
+          class="mt-3 pt-2.5 border-t border-[#DDE5EA] dark:border-[#24405A] flex items-center justify-between gap-2 text-xs">
+          <a [routerLink]="[item.id]"
+            class="px-2.5 py-1 rounded bg-white dark:bg-[#12263A] border border-[#DDE5EA] dark:border-[#24405A] text-[#12263A] dark:text-[#F4F8F9] font-medium hover:bg-[#E8EFF3] dark:hover:bg-[#24405A]">
+            View Specs
+          </a>
+          @if (authService.isPortOps()) {
+          <div class="flex items-center gap-1.5">
+            <a [routerLink]="[item.id, 'edit']"
+              class="px-2.5 py-1 rounded bg-white dark:bg-[#12263A] border border-[#DDE5EA] dark:border-[#24405A] text-[#3E5B73] dark:text-[#C5D3DD] hover:bg-[#E8EFF3] dark:hover:bg-[#24405A]">
+              Edit
+            </a>
+            <button (click)="deleteBerth(item.id, item.code)"
+              class="px-2 py-1 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30" title="Delete">
+              Delete
+            </button>
+          </div>
+          }
+        </div>
+      </div>
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+    <div class="mt-4 pt-3 border-t border-[#DDE5EA] dark:border-[#24405A] flex items-center justify-between">
+      <p class="text-xs text-[#52667A] dark:text-[#9FB3C4]">
+        Showing {{ (page() - 1) * limit() + 1 }} to {{ Math.min(page() * limit(), total()) }} of {{ total() }} berths
+      </p>
+      <div class="flex items-center gap-1.5">
+        <button (click)="goToPage(page() - 1)" [disabled]="page() === 1"
+          class="btn btn-secondary btn-sm text-xs">Previous</button>
+        <button (click)="goToPage(page() + 1)" [disabled]="page() === totalPages()"
+          class="btn btn-secondary btn-sm text-xs">Next</button>
+      </div>
+    </div>
+    }
+    }
+  </div>
+</div>

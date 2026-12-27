@@ -1,0 +1,137 @@
+<header class="fixed top-0 left-0 right-0 z-40 h-14" [class]="headerClasses()">
+  <div class="flex items-center justify-between h-full px-4 lg:px-5 gap-3">
+    <!-- Left: Menu toggle + Brand -->
+    <div class="flex items-center gap-3 min-w-0">
+      <button
+        (click)="toggleSidebar()"
+        class="lg:hidden p-2 rounded-lg text-[#C5D3DD] hover:bg-[#24405A] transition-colors duration-100"
+        aria-label="Toggle menu"
+      >
+        <svg-icon name="menu" class="w-5 h-5 text-[#C5D3DD]" />
+      </button>
+
+      <a routerLink="/dashboard" class="flex items-center gap-2.5 text-[#F4F8F9] min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[#24405A] border border-[#3E5B73] text-[#F4F8F9] flex items-center justify-center shadow-sm flex-shrink-0">
+          <svg-icon name="logo" class="w-5 h-5 text-[#F4F8F9]" />
+        </div>
+        <div class="leading-tight truncate">
+          <span class="text-sm font-bold tracking-tight block">PortOps TOS</span>
+          <span class="text-[10px] font-mono uppercase tracking-widest text-[#9FB3C4] hidden sm:block">HARBOR MASTER VTS</span>
+        </div>
+      </a>
+    </div>
+
+    <!-- Center: TOS Telemetry Pills (WS, UTC/Local Clock, Tide) -->
+    <div class="hidden xl:flex items-center gap-2">
+      <!-- WebSocket Telemetry -->
+      <div
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium border"
+        [ngClass]="wsService.isConnected()
+          ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
+          : 'bg-[#24405A] text-[#9FB3C4] border-[#3E5B73]'"
+      >
+        <span
+          class="w-1.5 h-1.5 rounded-full"
+          [ngClass]="wsService.isConnected() ? 'bg-emerald-400 animate-pulse' : 'bg-[#9FB3C4]'"
+        ></span>
+        <span>{{ wsService.isConnected() ? 'WS: CONNECTED' : 'WS: STANDBY' }}</span>
+      </div>
+
+      <!-- Live UTC / Local Clock -->
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#24405A]/80 border border-[#3E5B73] text-[#E8EFF3]">
+        <svg class="w-3.5 h-3.5 text-[#9FB3C4]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>{{ nowUtc() }} <span class="text-[#9FB3C4]">UTC</span></span>
+        <span class="text-[#52667A]">|</span>
+        <span>{{ nowLocal() }} <span class="text-[#9FB3C4]">LOC</span></span>
+      </div>
+
+      <!-- Hydrographic Tide Pill -->
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-[#24405A]/80 border border-[#3E5B73] text-[#E8EFF3]">
+        <span class="text-[#9FB3C4]">TIDE:</span>
+        <span class="text-emerald-300 font-semibold">+1.8m High Slack</span>
+      </div>
+    </div>
+
+    <!-- Right: Role badge, Theme toggle, Notification bell, User menu -->
+    <div class="flex items-center gap-2 sm:gap-2.5">
+      <!-- Compact Live indicator for smaller screens -->
+      <div
+        class="flex xl:hidden items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-mono border"
+        [ngClass]="wsService.isConnected()
+          ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700/60'
+          : 'bg-[#24405A] text-[#9FB3C4] border-[#3E5B73]'"
+      >
+        <span
+          class="w-1.5 h-1.5 rounded-full"
+          [ngClass]="wsService.isConnected() ? 'bg-emerald-400 animate-pulse' : 'bg-[#9FB3C4]'"
+        ></span>
+        <span>{{ wsService.isConnected() ? 'LIVE' : 'OFFLINE' }}</span>
+      </div>
+
+      <!-- Role badge -->
+      @if (authService.currentUser()) {
+        <span
+          class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-[#24405A] text-[#E8EFF3] border border-[#3E5B73]"
+        >
+          <span class="text-[#9FB3C4]">ROLE:</span>
+          <span>{{ roleLabel() }}</span>
+        </span>
+      }
+
+      <!-- Theme Toggle -->
+      <button
+        (click)="themeService.toggleTheme(); themeService.applyTheme()"
+        class="p-2 rounded-lg text-[#C5D3DD] hover:bg-[#24405A] transition-colors duration-100"
+        aria-label="Toggle dark mode"
+        title="Toggle theme"
+      >
+        @if (themeService.isDark()) {
+          <svg-icon name="sun" class="w-4 h-4 text-[#C5D3DD]" />
+        } @else {
+          <svg-icon name="moon" class="w-4 h-4 text-[#C5D3DD]" />
+        }
+      </button>
+
+      <!-- Notification Bell -->
+      <app-notification-bell />
+
+      <!-- User dropdown -->
+      <div class="relative" #userMenu>
+        <button
+          (click)="toggleDropdown()"
+          class="flex items-center gap-2 p-1.5 rounded-lg text-[#E8EFF3] hover:bg-[#24405A] transition-colors duration-100"
+          [attr.aria-expanded]="dropdownOpen()"
+          aria-haspopup="true"
+        >
+          <div class="w-7 h-7 rounded-full flex items-center justify-center font-semibold bg-[#24405A] border border-[#3E5B73]">
+            <span class="text-xs text-[#F4F8F9]">
+              {{ userInitials() }}
+            </span>
+          </div>
+          <span class="hidden md:block text-xs font-medium text-[#E8EFF3] max-w-[140px] truncate">
+            {{ authService.currentUser()?.email }}
+          </span>
+          <svg-icon name="chevron-down" class="w-3.5 h-3.5 text-[#9FB3C4]" />
+        </button>
+
+        @if (dropdownOpen()) {
+          <div class="fixed right-4 top-14 z-50 w-52 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-lg py-1">
+            <div class="px-3 py-2 border-b border-neutral-200 dark:border-neutral-700">
+              <p class="text-xs font-medium text-neutral-900 dark:text-neutral-100 truncate">{{ authService.currentUser()?.email }}</p>
+              <p class="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">{{ roleLabel() }}</p>
+            </div>
+            <button
+              (click)="logout()"
+              class="w-full text-left px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 flex items-center gap-2 transition-colors"
+            >
+              <svg-icon name="logout" class="w-4 h-4 text-red-600 dark:text-red-400" />
+              Sign out
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</header>
